@@ -29,7 +29,7 @@ export function useDevice(id: string | undefined) {
 export function useScanConfig() {
   return useQuery({
     queryKey: ["scan-config"],
-    queryFn: () => fetchJson<ScanConfig>("/api/scan-config"),
+    queryFn: () => fetchJson<ScanConfig & { localSubnets?: string[] }>("/api/scan-config"),
   });
 }
 

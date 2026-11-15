@@ -5,7 +5,8 @@ import { can } from "@/lib/auth/permissions";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { runConfiguredScan, ScanInProgressError, type ScanResult } from "@/lib/scan-service";
-import { parseScanCidr } from "@/lib/network/subnet";
+import { cidrOverlapsAny, parseScanCidr } from "@/lib/network/subnet";
+import { getLocalSubnets } from "@/lib/network/local-subnets";
 import { ALLOWED_INTERVAL_MINUTES } from "@/lib/auto-interval";
 
 export type ScanActionResult =
@@ -37,6 +38,11 @@ export async function updateScanConfig(rawCidr: string, intervalMinutes: number 
   // Mesma regra que o scan aplica: um CIDR inválido salvo só falharia no próximo scan.
   const cidr = rawCidr.trim();
   parseScanCidr(cidr);
+  // Fora das sub-redes do servidor o scan não vê MAC, e tudo que responder seria descartado.
+  const localSubnets = getLocalSubnets();
+  if (localSubnets.length > 0 && !cidrOverlapsAny(cidr, localSubnets)) {
+    throw new Error(`A faixa ${cidr} está fora da rede local deste servidor (${localSubnets.join(", ")}).`);
+  }
   const existing = await prisma.scanConfig.findFirst();
   if (existing) {
     await prisma.scanConfig.update({ where: { id: existing.id }, data: { cidr, intervalMinutes } });

@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { useScanConfig, useScanRuns, useUpdateScanConfig } from "@/hooks/use-devices";
 import { AUTO_INTERVALS, intervalKey, intervalMinutes, type AutoIntervalKey } from "@/lib/auto-interval";
 import { formatDateTime } from "@/lib/format-time";
-import { MAX_SCAN_HOSTS, MIN_SCAN_PREFIX, parseScanCidr } from "@/lib/network/subnet";
+import { cidrOverlapsAny, MAX_SCAN_HOSTS, MIN_SCAN_PREFIX, parseScanCidr } from "@/lib/network/subnet";
 
 const CLEANUP_DAYS = { "1": "1 dia", "7": "7 dias", "30": "30 dias" };
 type CleanupKey = keyof typeof CLEANUP_DAYS;
@@ -25,12 +25,15 @@ type CleanupKey = keyof typeof CLEANUP_DAYS;
 const count = (n: number) => n.toLocaleString("pt-BR");
 
 /** Resumo, recalculado a cada tecla, do que o CIDR digitado vai escanear. */
-function describeScanRange(cidr: string): { text: string; error: boolean } {
+function describeScanRange(cidr: string, localSubnets: readonly string[] = []): { text: string; error: boolean } {
   if (!cidr.trim()) {
     return { text: `Ex: 192.168.1.0/24 escaneia 254 endereços, de 192.168.1.1 a 192.168.1.254. Aceita de /${MIN_SCAN_PREFIX} (${count(MAX_SCAN_HOSTS)} endereços) a /32 (1 endereço).`, error: false };
   }
   try {
     const info = parseScanCidr(cidr);
+    if (localSubnets.length > 0 && !cidrOverlapsAny(cidr, localSubnets)) {
+      return { text: `Fora da rede local deste servidor (${localSubnets.join(", ")}). O scan só reconhece dispositivos nessas faixas.`, error: true };
+    }
     const network = info.baseAdjusted ? ` Endereço de rede: ${info.network}/${info.prefix}.` : "";
     if (info.hostCount === 1) return { text: `Escaneia 1 endereço: ${info.firstHost}.${network}`, error: false };
     const details = info.broadcast === null ? "enlace ponto a ponto, RFC 3021" : `máscara ${info.mask}, broadcast ${info.broadcast}`;
@@ -86,7 +89,7 @@ export function SettingsForm() {
   const { mutate, isPending } = useUpdateScanConfig();
   const [cidr, setCidr] = useState("");
   const [scanInterval, setScanInterval] = useState<AutoIntervalKey>("off");
-  const range = describeScanRange(cidr);
+  const range = describeScanRange(cidr, config?.localSubnets);
 
   useEffect(() => {
     if (config?.cidr) setCidr(config.cidr);

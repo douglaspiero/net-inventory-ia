@@ -82,6 +82,12 @@ export function parseScanCidr(cidr: string): CidrInfo {
   return info;
 }
 
+/** true para um IPv4 em notação decimal com quatro octetos de 0 a 255. */
+export function isIpv4(ip: string): boolean {
+  const parts = ip.split(".");
+  return parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) <= 255);
+}
+
 function ipToInt(ip: string): number {
   return ip.split(".").reduce((acc, octet) => acc * 256 + Number(octet), 0) >>> 0;
 }

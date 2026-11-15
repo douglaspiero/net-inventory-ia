@@ -10,6 +10,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DeviceTypeIcon, DEVICE_TYPE_LABELS } from "@/components/device-type-icon";
 import { StatusBadge } from "@/components/status-badge";
 import { formatRelativeTime } from "@/lib/format-time";
+import { ipInAnyCidr, isIpv4 } from "@/lib/network/subnet";
+import { useScanConfig } from "@/hooks/use-devices";
 import { useUiStore, type DeviceSortKey } from "@/store/ui-store";
 import { cn } from "@/lib/utils";
 import { displayName } from "@/lib/device-name";
@@ -140,6 +142,7 @@ function TypeMenu({ device, onChange }: { device: Device; onChange: () => void }
 
 export function DeviceTable({ devices }: { devices: Device[] }) {
   const canEdit = useCan("inventory.edit");
+  const localSubnets = useScanConfig().data?.localSubnets ?? [];
   const queryClient = useQueryClient();
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -289,7 +292,17 @@ export function DeviceTable({ devices }: { devices: Device[] }) {
                   {device.vendor ?? "—"}
                 </TableCell>
                 <TableCell>
-                  <StatusBadge status={device.status} />
+                  <span className="flex items-center gap-1.5">
+                    <StatusBadge status={device.status} />
+                    {device.status !== "ONLINE" && localSubnets.length > 0 && isIpv4(device.ip) && !ipInAnyCidr(device.ip, localSubnets) && (
+                      <span
+                        className="text-xs text-muted-foreground"
+                        title={`IP fora da rede local deste servidor (${localSubnets.join(", ")}). O scan não alcança este endereço; volta a Online quando o dispositivo estiver na rede local.`}
+                      >
+                        fora da rede local
+                      </span>
+                    )}
+                  </span>
                 </TableCell>
                 <TableCell className="text-right text-sm text-muted-foreground">
                   {formatRelativeTime(device.lastSeenAt)}
