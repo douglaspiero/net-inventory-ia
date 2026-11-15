@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listHostsInCidr, MAX_SCAN_HOSTS, parseCidr, parseScanCidr } from "./subnet";
+import { cidrOverlapsAny, ipInAnyCidr, listHostsInCidr, MAX_SCAN_HOSTS, parseCidr, parseScanCidr } from "./subnet";
 
 describe("parseCidr", () => {
   it("calcula rede, máscara, broadcast e faixa de hosts de um /24", () => {
@@ -63,5 +63,26 @@ describe("listHostsInCidr", () => {
     expect(hosts.at(-1)).toBe("192.168.1.254");
     expect(listHostsInCidr("10.0.0.0/31")).toEqual(["10.0.0.0", "10.0.0.1"]);
     expect(listHostsInCidr("10.0.0.5/32")).toEqual(["10.0.0.5"]);
+  });
+});
+
+describe("ipInAnyCidr", () => {
+  it("reconhece IPs da sub-rede local e recusa os de fora", () => {
+    expect(ipInAnyCidr("192.168.0.254", ["192.168.0.0/24"])).toBe(true);
+    expect(ipInAnyCidr("192.168.14.74", ["192.168.0.0/24"])).toBe(false);
+    expect(ipInAnyCidr("10.244.12.141", ["192.168.0.0/24", "172.30.48.0/20"])).toBe(false);
+  });
+});
+
+describe("cidrOverlapsAny", () => {
+  it("aceita a própria sub-rede, um pedaço dela ou um bloco que a contém", () => {
+    expect(cidrOverlapsAny("192.168.0.0/24", ["192.168.0.0/24"])).toBe(true);
+    expect(cidrOverlapsAny("192.168.0.128/25", ["192.168.0.0/24"])).toBe(true);
+    expect(cidrOverlapsAny("192.168.0.0/20", ["192.168.0.0/24"])).toBe(true);
+  });
+
+  it("recusa blocos sem endereço em comum", () => {
+    expect(cidrOverlapsAny("192.168.1.0/24", ["192.168.0.0/24"])).toBe(false);
+    expect(cidrOverlapsAny("192.168.16.0/20", ["192.168.0.0/24"])).toBe(false);
   });
 });

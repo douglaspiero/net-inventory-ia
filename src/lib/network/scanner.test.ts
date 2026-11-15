@@ -4,6 +4,12 @@ const mocks = vi.hoisted(() => ({
   pingSweep: vi.fn(),
   tcpSweep: vi.fn(),
   getArpTable: vi.fn(),
+  getLocalSubnets: vi.fn(),
+}));
+
+vi.mock("./local-subnets", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./local-subnets")>()),
+  getLocalSubnets: mocks.getLocalSubnets,
 }));
 
 vi.mock("./ping", () => ({ pingSweep: mocks.pingSweep }));
@@ -28,6 +34,29 @@ import { scanNetwork } from "./scanner";
 describe("scanNetwork", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Máquina do scan em 192.168.0.0/24, como o servidor da LAN.
+    mocks.getLocalSubnets.mockReturnValue(["192.168.0.0/24"]);
+  });
+
+  it("descarta IP sem MAC fora das sub-redes locais", async () => {
+    mocks.pingSweep.mockResolvedValue(["192.168.5.11"]);
+    mocks.getArpTable.mockResolvedValue(new Map());
+    mocks.tcpSweep.mockResolvedValue(["192.168.5.92"]);
+
+    const hosts = await scanNetwork("192.168.5.0/24");
+
+    expect(hosts).toEqual([]);
+  });
+
+  it("mantém todos os hosts quando as interfaces locais não podem ser lidas", async () => {
+    mocks.getLocalSubnets.mockReturnValue([]);
+    mocks.pingSweep.mockResolvedValue(["192.168.5.11"]);
+    mocks.getArpTable.mockResolvedValue(new Map());
+    mocks.tcpSweep.mockResolvedValue([]);
+
+    const hosts = await scanNetwork("192.168.5.0/30");
+
+    expect(hosts.map((h) => h.ip)).toEqual(["192.168.5.11"]);
   });
 
   it("encontra um Windows que bloqueia ping mas responde em TCP (RDP)", async () => {

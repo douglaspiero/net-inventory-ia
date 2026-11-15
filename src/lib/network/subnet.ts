@@ -82,6 +82,30 @@ export function parseScanCidr(cidr: string): CidrInfo {
   return info;
 }
 
+function ipToInt(ip: string): number {
+  return ip.split(".").reduce((acc, octet) => acc * 256 + Number(octet), 0) >>> 0;
+}
+
+/** true se o IP pertence a algum dos blocos CIDR. */
+export function ipInAnyCidr(ip: string, cidrs: readonly string[]): boolean {
+  const value = ipToInt(ip);
+  return cidrs.some((cidr) => {
+    const info = parseCidr(cidr);
+    return ((value & ipToInt(info.mask)) >>> 0) === ipToInt(info.network);
+  });
+}
+
+/** true se o bloco CIDR tem ao menos um endereço em comum com algum dos outros blocos. */
+export function cidrOverlapsAny(cidr: string, others: readonly string[]): boolean {
+  const a = parseCidr(cidr);
+  // Dois blocos CIDR se sobrepõem quando um contém o outro: basta comparar pela máscara menor.
+  return others.some((other) => {
+    const b = parseCidr(other);
+    const common = (ipToInt(a.mask) & ipToInt(b.mask)) >>> 0;
+    return ((ipToInt(a.network) & common) >>> 0) === ((ipToInt(b.network) & common) >>> 0);
+  });
+}
+
 /** Expande um CIDR (ex: "192.168.1.0/24") na lista de IPs de host que o scan sonda. */
 export function listHostsInCidr(cidr: string): string[] {
   const info = parseScanCidr(cidr);

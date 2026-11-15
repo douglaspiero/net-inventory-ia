@@ -1,4 +1,4 @@
-import { listHostsInCidr } from "./subnet";
+import { ipInAnyCidr, listHostsInCidr } from "./subnet";
 import { pingSweep } from "./ping";
 import { getArpTable } from "./arp";
 import { createGatewayResolver, resolveHostname } from "./dns";
@@ -9,6 +9,7 @@ import { classifyDevice } from "./classify";
 import { mapWithConcurrency } from "./concurrency";
 import { discoverIpv6 } from "./ipv6";
 import { discoverMdnsAndSsdp, type MdnsDeviceHint } from "./mdns";
+import { getLocalSubnets } from "./local-subnets";
 import type { DiscoveredHost } from "./types";
 
 /** Descobre dispositivos ativos em uma faixa de IP (CIDR). */
@@ -42,7 +43,13 @@ export async function scanNetwork(cidr: string): Promise<DiscoveredHost[]> {
 
   // Inclui hosts que responderam via Ping, TCP ou diretamente via mDNS/SSDP multicast na mesma sub-rede
   const mdnsAliveIps = Array.from(mdnsByIp.keys()).filter((ip) => candidateSet.has(ip));
-  const aliveIps = Array.from(new Set([...pinged, ...tcpAlive, ...mdnsAliveIps]));
+  // Fora das sub-redes desta máquina não há ARP, então nada prova que um host sem MAC existe:
+  // a resposta pode vir do roteador ou da operadora. Esses IPs viravam "Dispositivo desconhecido"
+  // permanentes. Sem interfaces legíveis (ambiente restrito), mantém o comportamento anterior.
+  const localSubnets = getLocalSubnets();
+  const aliveIps = Array.from(new Set([...pinged, ...tcpAlive, ...mdnsAliveIps])).filter(
+    (ip) => arpTable.has(ip) || localSubnets.length === 0 || ipInAnyCidr(ip, localSubnets),
+  );
 
   const macsFound = Array.from(
     new Set(aliveIps.map((ip) => arpTable.get(ip)).filter((mac): mac is string => !!mac)),
