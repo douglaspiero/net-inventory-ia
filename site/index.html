@@ -78,17 +78,24 @@
 
   /* Recursos */
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  .feature { padding: 26px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); transition: border-color .2s, transform .2s; }
+  .feature { padding: 24px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--border); transition: border-color .2s, transform .2s; }
   .feature:hover { border-color: color-mix(in oklab, var(--primary) 40%, transparent); transform: translateY(-2px); }
   .feature:hover .badge .icon { animation: wiggle .6s ease; }
   @keyframes wiggle { 30% { transform: rotate(-10deg) scale(1.1); } 60% { transform: rotate(8deg) scale(1.1); } }
   .badge { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); border: 1px solid color-mix(in oklab, var(--primary) 25%, transparent); margin-bottom: 18px; }
-  .feature h3 { margin: 0 0 6px; font-size: 17px; }
-  .feature p { margin: 0; color: var(--muted); font-size: 14.5px; }
+  .feature h3 { margin: 0 0 8px; font-size: 16px; }
+  .feature p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* Foco visível (teclado) em todo elemento interativo */
+  a:focus-visible, button:focus-visible, .tab:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
 
   /* Telas */
   .tabs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 8px; }
-  .tab { padding: 9px 16px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); font: 600 14px "Open Sans", sans-serif; cursor: pointer; transition: all .15s; }
+  .tab { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); font: 600 14px "Open Sans", sans-serif; cursor: pointer; transition: all .15s; }
   .tab:hover { color: var(--text); }
   .tab[aria-selected="true"] { background: var(--primary); border-color: var(--primary); color: #04140a; }
   .shot-caption { text-align: center; color: var(--muted); min-height: 52px; max-width: 720px; margin: 18px auto 0; font-size: 15px; }
@@ -97,7 +104,7 @@
 
   /* Como funciona */
   .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: step; }
-  .step { position: relative; padding: 28px 26px; border-radius: var(--radius); background: linear-gradient(180deg, var(--card), var(--bg-2)); border: 1px solid var(--border); }
+  .step { position: relative; padding: 24px; border-radius: var(--radius); background: linear-gradient(180deg, var(--card), var(--bg-2)); border: 1px solid var(--border); }
   .step::before { counter-increment: step; content: counter(step); position: absolute; top: 22px; right: 24px; font: 600 44px/1 var(--mono); color: rgba(255,255,255,.06); }
   .step h3 { margin: 18px 0 8px; font-size: 18px; }
   .step p { margin: 0; color: var(--muted); font-size: 14.5px; }
@@ -220,7 +227,7 @@
     .grid, .steps { grid-template-columns: 1fr 1fr; }
     .roles { grid-template-columns: 1fr; }
     .split, .download, .config-grid, .ai-row, .about { grid-template-columns: 1fr; }
-    .free, .author { padding: 26px 22px; }
+    .free, .author { padding: 24px; }
     .ai-row { gap: 28px; margin-top: 56px; }
     .ai-row.reverse .ai-text { order: 0; }
     .download { padding: 32px 24px; }
@@ -327,8 +334,8 @@
       <h2>Conheça o NetInventory por dentro</h2>
       <p>Imagens reais do aplicativo, com uma rede de demonstração.</p>
     </div>
-    <div class="tabs" role="tablist" id="tabs"></div>
-    <div class="frame" style="margin-top: 24px;">
+    <div class="tabs" role="tablist" aria-label="Telas do NetInventory" id="tabs"></div>
+    <div class="frame" id="shot-panel" role="tabpanel" tabindex="0" style="margin-top: 24px;">
       <div class="frame-bar"><i></i><i></i><i></i><span id="shot-url">http://192.168.15.10:3000</span></div>
       <img id="shot" src="screens/login.webp" width="1800" height="1125" alt="">
     </div>
@@ -740,19 +747,36 @@
   ];
   const tabs = document.getElementById("tabs");
   const img = document.getElementById("shot");
-  function show(i) {
+  const panel = document.getElementById("shot-panel");
+  function show(i, { focusTab = false } = {}) {
     const s = SHOTS[i];
     img.src = `screens/${s.id}.webp`;
     img.alt = `Tela ${s.label} do NetInventory`;
     img.style.animation = "none"; img.offsetHeight; img.style.animation = "";
     document.getElementById("shot-url").textContent = `http://192.168.15.10:3000${s.url}`;
     document.getElementById("shot-caption").textContent = s.caption;
-    [...tabs.children].forEach((t, j) => t.setAttribute("aria-selected", String(i === j)));
+    [...tabs.children].forEach((t, j) => {
+      const selected = i === j;
+      t.setAttribute("aria-selected", String(selected));
+      t.tabIndex = selected ? 0 : -1;
+      if (selected && focusTab) t.focus();
+    });
+    panel?.setAttribute("aria-labelledby", `tab-${s.id}`);
   }
   SHOTS.forEach((s, i) => {
     const b = document.createElement("button");
-    b.className = "tab"; b.type = "button"; b.role = "tab"; b.textContent = s.label;
+    b.className = "tab"; b.type = "button"; b.role = "tab"; b.id = `tab-${s.id}`; b.textContent = s.label;
+    b.tabIndex = i === 0 ? 0 : -1;
     b.onclick = () => show(i);
+    b.addEventListener("keydown", (e) => {
+      const last = SHOTS.length - 1;
+      let next = null;
+      if (e.key === "ArrowRight") next = i === last ? 0 : i + 1;
+      else if (e.key === "ArrowLeft") next = i === 0 ? last : i - 1;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = last;
+      if (next !== null) { e.preventDefault(); show(next, { focusTab: true }); }
+    });
     tabs.append(b);
     new Image().src = `screens/${s.id}.webp`;
   });

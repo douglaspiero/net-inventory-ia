@@ -39,15 +39,30 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </div>
       </section>
 
-      {/* Formulário */}
-      <section className="flex items-center justify-center bg-background px-4 py-12 sm:px-8">
-        <div className="flex w-full max-w-md flex-col gap-8">
+      {/* Formulário: textura sutil (glow radial + grade de pontos) para o lado não ficar vazio em telas largas e manter a identidade do site de marketing. */}
+      <section className="relative flex items-center justify-center overflow-hidden bg-background px-4 py-12 sm:px-8">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          style={{ backgroundImage: "radial-gradient(color-mix(in oklab, var(--color-primary) 70%, transparent) 1px, transparent 1px)", backgroundSize: "24px 24px" }}
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 left-1/2 h-[560px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-40 blur-3xl"
+          style={{ background: "radial-gradient(closest-side, color-mix(in oklab, var(--color-primary) 18%, transparent), transparent)" }}
+        />
+
+        <div className="relative flex w-full max-w-md flex-col gap-8">
           <div className="flex items-center justify-center gap-2.5 lg:hidden">
             <Image src="/logo.png" alt="" width={32} height={32} />
             <span className="text-lg font-semibold tracking-tight">NetInventory</span>
           </div>
+          <div className="hidden items-center justify-center gap-2 lg:flex">
+            <Image src="/logo.png" alt="" width={24} height={24} className="opacity-80" />
+            <span className="text-sm font-medium tracking-tight text-muted-foreground">NetInventory</span>
+          </div>
 
-          <div className="rounded-2xl border bg-card px-6 py-10 shadow-xl shadow-black/20 sm:px-10 sm:py-12">
+          <div className="rounded-2xl border bg-card/95 px-6 py-10 shadow-xl shadow-black/20 backdrop-blur-sm sm:px-10 sm:py-12">
             <div className="mb-8 flex flex-col items-center gap-2 text-center">
               <h1 className="text-2xl font-semibold tracking-tight">{firstAccess ? "Criar administrador" : "Bem-vindo de volta"}</h1>
               <p className="text-sm text-muted-foreground">
